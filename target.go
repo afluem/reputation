@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/net/idna"
 )
@@ -192,6 +193,9 @@ func normalizeDomain(input string) (string, error) {
 	if input == "" {
 		return "", fmt.Errorf("%w: the domain is empty", ErrInvalidTarget)
 	}
+	if !utf8.ValidString(input) {
+		return "", invalidTarget(input, "is not valid UTF-8")
+	}
 	if strings.ContainsFunc(input, unicode.IsSpace) {
 		return "", invalidTarget(input, "contains whitespace")
 	}
@@ -205,6 +209,9 @@ func normalizeDomain(input string) (string, error) {
 	ascii, err := idna.Lookup.ToASCII(name)
 	if err != nil {
 		return "", invalidTarget(input, fmt.Sprintf("is not a valid host name (IDNA2008, UTS #46): %v", err))
+	}
+	if again, err := idna.Lookup.ToASCII(ascii); err != nil || again != ascii {
+		return "", invalidTarget(input, fmt.Sprintf("encodes to %q, which is not a valid host name (IDNA2008, UTS #46)", ascii))
 	}
 	if len(ascii) > 253 {
 		return "", invalidTarget(input, fmt.Sprintf("is %d octets long; a domain name has at most 253", len(ascii)))

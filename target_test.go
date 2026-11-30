@@ -168,7 +168,7 @@ func TestNormalizeDomain(t *testing.T) {
 }
 
 func FuzzNormalizeDomain(f *testing.F) {
-	for _, s := range []string{"example.com", "Bücher.example.", "a..b", "_x.example", "xn--bcher-kva.example", "192.0.2.1", strings.Repeat("a.", 130)} {
+	for _, s := range []string{"example.com", "Bücher.example.", "a..b", "_x.example", "xn--bcher-kva.example", "192.0.2.1", strings.Repeat("a.", 130), "\x87.A", "\xdf.A"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, in string) {
