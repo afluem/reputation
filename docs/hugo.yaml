@@ -57,7 +57,8 @@ params:
     summary: >-
       reputation is a Go library (`go get github.com/afluem/reputation`) that
       checks IP addresses and domains against DNS blocklists such as Spamhaus
-      ZEN, Spamhaus DBL and SpamCop. Each list gives one of five statuses with
+      ZEN and DBL, SpamCop, PSBL, Mailspike, Spam Eating Monkey, NordSpam
+      and SURBL. Each list gives one of five statuses with
       the DNS evidence. It enables no list by default and never reports a
       timeout, a DNS failure or a refusal code as listed or not listed.
     instructions:

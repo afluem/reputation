@@ -120,35 +120,45 @@ func FuzzInterpret(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
+	surbl, err := compileProvider(SURBL())
+	if err != nil {
+		f.Fatal(err)
+	}
 	f.Fuzz(func(t *testing.T, rcode uint8, raw []byte) {
-		resp := &Response{RCode: RCode(rcode % 24)}
-		for i := 0; i+4 <= len(raw) && i < 64; i += 4 {
-			resp.Addrs = append(resp.Addrs, netip.AddrFrom4([4]byte(raw[i:i+4])))
-		}
-		o := interpret(zen, resp, zenQuery)
-		switch o.kind {
-		case kindListed:
-			if resp.RCode != RCodeNoError {
-				t.Fatalf("listed on %v", resp.RCode)
-			}
-			listing := false
-			for _, a := range o.answers {
-				if !loopback4.Contains(a.Addr) || a.Error != "" {
-					t.Fatalf("listed with answer %+v", a)
-				}
-				listing = listing || a.Category != ""
-			}
-			if !listing {
-				t.Fatal("listed without a listing code")
-			}
-		case kindNegative:
-			if (resp.RCode != RCodeNXDomain && resp.RCode != RCodeNoError) || len(resp.Addrs) > 0 {
-				t.Fatalf("negative for %v with %v", resp.RCode, resp.Addrs)
-			}
-		default:
-			if o.reason == "" || o.err == nil {
-				t.Fatalf("%v without a reason or error", o.kind)
-			}
+		for _, p := range []*provider{zen, surbl} {
+			checkInterpret(t, p, rcode, raw)
 		}
 	})
+}
+
+func checkInterpret(t *testing.T, p *provider, rcode uint8, raw []byte) {
+	resp := &Response{RCode: RCode(rcode % 24)}
+	for i := 0; i+4 <= len(raw) && i < 64; i += 4 {
+		resp.Addrs = append(resp.Addrs, netip.AddrFrom4([4]byte(raw[i:i+4])))
+	}
+	o := interpret(p, resp, "x."+p.zone+".")
+	switch o.kind {
+	case kindListed:
+		if resp.RCode != RCodeNoError {
+			t.Fatalf("listed on %v", resp.RCode)
+		}
+		listing := false
+		for _, a := range o.answers {
+			if !loopback4.Contains(a.Addr) || a.Error != "" {
+				t.Fatalf("listed with answer %+v", a)
+			}
+			listing = listing || a.Category != ""
+		}
+		if !listing {
+			t.Fatal("listed without a listing code")
+		}
+	case kindNegative:
+		if (resp.RCode != RCodeNXDomain && resp.RCode != RCodeNoError) || len(resp.Addrs) > 0 {
+			t.Fatalf("negative for %v with %v", resp.RCode, resp.Addrs)
+		}
+	default:
+		if o.reason == "" || o.err == nil {
+			t.Fatalf("%v without a reason or error", o.kind)
+		}
+	}
 }

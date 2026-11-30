@@ -97,9 +97,23 @@ Each reason is documented in
 
 ## Lists and their terms
 
-No list is enabled by default. The built-ins are Spamhaus ZEN and DBL (on
-the public mirrors, or with a Data Query Service key) and SpamCop; their
-codes, test entries and usage terms are in
+No list is enabled by default. The built-ins are the lists that the
+default configurations of SpamAssassin, rspamd and mail-server
+distributions query most, and NordSpam, the one list whose terms allow
+free commercial use:
+
+| Function | Targets | Terms in short |
+|---|---|---|
+| `SpamhausZEN()`, `SpamhausZENDQS(key)` | IPv4, IPv6 | public mirror: non-commercial, own resolver; DQS key: free tier or paid |
+| `SpamhausDBL()`, `SpamhausDBLDQS(key)` | domains | as ZEN |
+| `SpamCop()` | IPv4 | free |
+| `PSBL()` | IPv4 | free for anyone |
+| `Mailspike()` | IPv4 | free under 100,000 queries a day |
+| `SpamEatingMonkey()`, `SpamEatingMonkeyIPv6()` | IPv4; IPv6 | free, for scoring only |
+| `NordSpam()`, `NordSpamDBL()` | IPv4, IPv6; domains | free, commercial use included |
+| `SURBL()` | domains in message links | free under 1,000 users or 250,000 messages a day |
+
+Their codes, test entries and full terms are in
 [Providers](https://afluem.github.io/reputation/docs/reference/providers/).
 The Spamhaus public mirrors are free only for non-commercial use through a
 resolver on your own network, and Spamhaus refuses public and cloud
@@ -119,9 +133,10 @@ CGNAT and other non-global addresses, and names under `.local`,
 ## Scope
 
 reputation reports what lists say. It does not score reputation, send
-mail, test inbox placement, request delisting, query TXT records or decode
-bitmask lists such as SURBL and URIBL. A target that no list reports can
-still be rejected by a mailbox provider.
+mail, test inbox placement, request delisting, query TXT records, reduce
+names to their registered domain (which URIBL needs), or query allow lists
+and hash lists. A target that no list reports can still be rejected by a
+mailbox provider.
 
 ## Project
 

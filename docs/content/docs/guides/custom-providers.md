@@ -35,6 +35,10 @@ checker, err := reputation.New(reputation.Config{Providers: []reputation.Provide
   `ReasonAccessDenied`, `ReasonRateLimited`, `ReasonProviderError`), never
   both; at least one listing; no code hidden by an earlier one. `Last`
   makes a range, matched after the exact codes before it.
+- `Bitmask`: for a list that answers one A record whose last octet sums
+  one bit per sublist, as SURBL does. Each listing code is then one bit
+  (127.0.0.8, never a range), and error codes are exact values matched
+  before the bits; `SURBL()` is the example to copy.
 - `Tests`: zero values mean the RFC 5782 entries; set them when the
   operator documents others.
 - `Remediation` and `Documentation`: https URLs. `{target}` in
@@ -54,9 +58,6 @@ URIBL uses 127.0.0.1 to mean "query refused".
 
 ## What a Provider cannot express yet
 
-- Bitmask answers, where each bit of the last octet is a sublist (SURBL,
-  URIBL): list each combination you need as an exact code, or wait for
-  bitmask support.
 - Lists that want the registered domain instead of the full name (URIBL):
   reduce the name before calling `CheckDomain`.
 - TXT records, which some lists use for a reason or a URL: they are not

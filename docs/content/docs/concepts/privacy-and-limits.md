@@ -54,8 +54,8 @@ namespaces, such as `corp.` or `lan.`; do not pass them.
 - `Config.Concurrency` (default 8) bounds how many lists one check queries
   at once. Concurrent checks are independent; bound them in your code.
 - `Config.Timeout` (default 5 s) bounds one list's two lookups.
-- TXT records are not queried, bitmask lists (SURBL, URIBL) are not
-  decoded, and domains are not reduced to their registered domain.
+- TXT records are not queried, domains are not reduced to their
+  registered domain, and allow lists and hash lists are not supported.
 - Responses are parsed in full or rejected. Text from the network (Extended
   DNS Error text) is kept as sent; escape it before printing it to a
   terminal.

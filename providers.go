@@ -122,3 +122,145 @@ func SpamCop() Provider {
 		Documentation: "https://www.spamcop.net/fom-serve/cache/291.html",
 	}
 }
+
+// SURBL returns SURBL's combined public list (multi.surbl.org) for domains:
+// host names found in links in message bodies, listed for phishing,
+// malware, cracked sites, click trackers, abuse, and disposable email
+// domains. A listing says the domain appeared in such links; SURBL's data
+// is about message content, not about the senders of mail. The zone is
+// wildcarded, so names are queried as given. IP addresses are not
+// queried: SURBL says sending IPs must not be checked against it.
+//
+// The free public service is limited to organizations with fewer than
+// 1,000 users or 250,000 messages a day and excludes paid products and
+// services (https://www.surbl.org/usage-policy); larger users need a data
+// feed. A blocked resolver gets 127.0.0.1, reported as StatusError with
+// ReasonAccessDenied. Data feed users can set Zone to their private zone.
+func SURBL() Provider {
+	return Provider{
+		Name:    "surbl",
+		Zone:    "multi.surbl.org",
+		Domains: true,
+		Bitmask: true,
+		Codes: []Code{
+			{Addr: ip("127.0.0.1"), Error: ReasonAccessDenied, Meaning: "Your access is blocked: see the SURBL usage policy and the Sponsored Data Service (SDS)."},
+			{Addr: ip("127.0.0.4"), Category: "dm", Meaning: "DM: disposable email domains."},
+			{Addr: ip("127.0.0.8"), Category: "ph", Meaning: "PH: phishing sites."},
+			{Addr: ip("127.0.0.16"), Category: "mw", Meaning: "MW: malware sites."},
+			{Addr: ip("127.0.0.32"), Category: "ct", Meaning: "CT: click tracker domains."},
+			{Addr: ip("127.0.0.64"), Category: "abuse", Meaning: "ABUSE: spam and other abuse sites."},
+			{Addr: ip("127.0.0.128"), Category: "cr", Meaning: "CR: cracked sites, which usually still carry their legitimate content."},
+		},
+		Tests:         TestEntries{ListedDomain: "test.surbl.org"},
+		Remediation:   "https://www.surbl.org/surbl-analysis",
+		Documentation: "https://www.surbl.org/lists",
+	}
+}
+
+// PSBL returns the Passive Spam Block List (psbl.surriel.com) for IPv4
+// addresses. An IP is listed when it sent mail to PSBL's spam traps, the
+// mail was not identified as non-spam, and the IP is not a known mail
+// server; listings expire a few weeks after the last trap hit, and anyone
+// can remove an IP at once. PSBL's FAQ warns that a listed mail server "may
+// well be a false positive". It is free for anyone to query
+// (https://psbl.org/usage/) and documents no IPv6 support, so IPv6
+// addresses get StatusUnsupported.
+func PSBL() Provider {
+	return Provider{
+		Name:          "psbl",
+		Zone:          "psbl.surriel.com",
+		IPv4:          true,
+		Codes:         []Code{{Addr: ip("127.0.0.2"), Category: "spamtrap", Meaning: "Listed in PSBL: the IP sent mail to PSBL spam traps that was not identified as non-spam, and it is not a known mail server."}},
+		Remediation:   "https://psbl.org/listing?ip={target}",
+		Documentation: "https://psbl.org/usage/",
+	}
+}
+
+// Mailspike returns Mailspike's blocklist (bl.mailspike.net) for IPv4
+// addresses, operated by AnubisNetworks. It combines IPs seen in spam waves
+// (127.0.0.2) with the three worst reputation levels, L5 to L3 (127.0.0.10
+// to 127.0.0.12). Other reputation levels the list may return, 127.0.0.13
+// to 127.0.0.20, are outside what Mailspike documents for this zone and are
+// reported as undocumented.
+//
+// Mailspike's terms, last published in 2023, limit free use of its public
+// DNS service to sites with fewer than 100,000 messages and 100,000 queries
+// a day; the current site publishes no terms. IPv6 is not documented, so
+// IPv6 addresses get StatusUnsupported.
+func Mailspike() Provider {
+	return Provider{
+		Name: "mailspike",
+		Zone: "bl.mailspike.net",
+		IPv4: true,
+		Codes: []Code{
+			{Addr: ip("127.0.0.2"), Category: "spam_wave", Meaning: "Listed in z.mailspike.net: the IP takes part in a current spam wave."},
+			{Addr: ip("127.0.0.10"), Category: "l5", Meaning: "L5: worst possible reputation."},
+			{Addr: ip("127.0.0.11"), Category: "l4", Meaning: "L4: very bad reputation."},
+			{Addr: ip("127.0.0.12"), Category: "l3", Meaning: "L3: bad reputation."},
+		},
+		Remediation:   "https://mailspike.io/ip_verify",
+		Documentation: "https://web.archive.org/web/20230605144115/https://mailspike.org/usage.html",
+	}
+}
+
+// NordSpam returns NordSpam's blocklist (bl.nordspam.com) for IPv4 and
+// IPv6 addresses. Every entry is moderated by hand, and listings do not
+// expire on their own; removal is free on request. NordSpam allows use free
+// of charge for commercial and non-commercial purposes and asks to be
+// contacted above 10,000 queries a day (https://www.nordspam.com/usage/).
+// The list is little used by the default configurations of common filters;
+// its case is its documentation.
+func NordSpam() Provider {
+	return Provider{
+		Name:          "nordspam",
+		Zone:          "bl.nordspam.com",
+		IPv4:          true,
+		IPv6:          true,
+		Codes:         []Code{{Addr: ip("127.0.0.2"), Category: "spam", Meaning: "Listed in NordSpam's blocklist, a moderated list of spam sources whose entries do not expire on their own."}},
+		Remediation:   "https://www.nordspam.com/delist/",
+		Documentation: "https://www.nordspam.com/usage/",
+	}
+}
+
+// NordSpamDBL returns NordSpam's domain blocklist (dbl.nordspam.com), under
+// the terms of NordSpam. NordSpam does not say whether subdomains of a
+// listed domain match, so pass the domain you want judged.
+func NordSpamDBL() Provider {
+	return Provider{
+		Name:          "nordspam-dbl",
+		Zone:          "dbl.nordspam.com",
+		Domains:       true,
+		Codes:         []Code{{Addr: ip("127.0.0.2"), Category: "spam", Meaning: "Listed in NordSpam's domain blocklist, a moderated list whose entries do not expire on their own."}},
+		Remediation:   "https://www.nordspam.com/delist/",
+		Documentation: "https://www.nordspam.com/usage/",
+	}
+}
+
+func spamEatingMonkey(name, zone string, ipv6 bool) Provider {
+	return Provider{
+		Name:          name,
+		Zone:          zone,
+		IPv4:          !ipv6,
+		IPv6:          ipv6,
+		Codes:         []Code{{Addr: ip("127.0.0.2"), Category: "spamtrap", Meaning: "Listed by Spam Eating Monkey: the IP sent mail to its spam traps or is listed by its policy; a listing ends 15 days after the last trap hit."}},
+		Documentation: "https://spameatingmonkey.com/services",
+	}
+}
+
+// SpamEatingMonkey returns Spam Eating Monkey's SEM-BLACK list
+// (bl.spameatingmonkey.net) for IPv4 addresses. Listings end on their own
+// 15 days after the last spam-trap hit, so there is no removal page. The
+// operator says its data "should be used in scoring systems only", and
+// asks heavy users to tell it first above 100,000 queries a day or 5
+// queries a second (https://spameatingmonkey.com/services). IPv6 addresses are
+// in a separate zone: see SpamEatingMonkeyIPv6.
+func SpamEatingMonkey() Provider {
+	return spamEatingMonkey("spameatingmonkey", "bl.spameatingmonkey.net", false)
+}
+
+// SpamEatingMonkeyIPv6 returns Spam Eating Monkey's SEM-IPV6BL list
+// (bl.ipv6.spameatingmonkey.net) for IPv6 addresses, under the terms of
+// SpamEatingMonkey.
+func SpamEatingMonkeyIPv6() Provider {
+	return spamEatingMonkey("spameatingmonkey-ipv6", "bl.ipv6.spameatingmonkey.net", true)
+}

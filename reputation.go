@@ -493,18 +493,14 @@ func interpretAddrs(p *provider, addrs []netip.Addr) outcome {
 	if len(outside) > 0 {
 		return outcome{kind: kindError, reason: ReasonUnexpectedAnswer, err: fmt.Errorf("the answer %s is outside 127.0.0.0/8, so it did not come from the list: its domain may have lapsed, or something on the path changed the answer", strings.Join(outside, ", "))}
 	}
-	answers := make([]Answer, len(sorted))
+	var answers []Answer
+	for _, a := range sorted {
+		answers = append(answers, p.decode(a)...)
+	}
 	listed := false
 	var firstError *Answer
 	var undocumented []string
-	for i, a := range sorted {
-		answers[i] = Answer{Addr: a}
-		for _, code := range p.Codes {
-			if code.matches(a) {
-				answers[i] = Answer{Addr: a, Category: code.Category, Error: code.Error, Meaning: code.Meaning}
-				break
-			}
-		}
+	for i := range answers {
 		switch answers[i].Kind() {
 		case "listing":
 			listed = true
@@ -513,7 +509,7 @@ func interpretAddrs(p *provider, addrs []netip.Addr) outcome {
 				firstError = &answers[i]
 			}
 		default:
-			undocumented = append(undocumented, a.String())
+			undocumented = append(undocumented, answers[i].Addr.String())
 		}
 	}
 	switch {

@@ -18,6 +18,10 @@ a summary.
 | `SpamhausZEN()`, `SpamhausZENDQS(key)` | Spamhaus ZEN, public mirror or Data Query Service |
 | `SpamhausDBL()`, `SpamhausDBLDQS(key)` | Spamhaus DBL, public mirror or Data Query Service |
 | `SpamCop()` | the SpamCop Blocking List |
+| `PSBL()`, `Mailspike()` | the Passive Spam Block List and Mailspike's blocklist |
+| `SpamEatingMonkey()`, `SpamEatingMonkeyIPv6()` | Spam Eating Monkey's SEM-BLACK and SEM-IPV6BL lists |
+| `NordSpam()`, `NordSpamDBL()` | NordSpam's IP and domain blocklists |
+| `SURBL()` | SURBL's combined list of domains found in message links |
 | `Nameservers.LookupA(ctx, name)` | the package's DNS client, as a `Resolver` |
 
 ## Config
@@ -51,7 +55,7 @@ when `Resolver` is nil and `/etc/resolv.conf` gives no nameserver.
   `CNAMEs`, `SOA`, `TTL`, `ExtendedErrors`.
 - `Answer`: `Addr`, `Category`, `Error`, `Meaning`; `Kind()`.
 - `Provider`: `Name`, `Zone`, `Key`, `KeyRequired`, `IPv4`, `IPv6`,
-  `Domains`, `Codes`, `Tests`, `Remediation`, `Documentation`. `Code`:
+  `Domains`, `Codes`, `Bitmask`, `Tests`, `Remediation`, `Documentation`. `Code`:
   `Addr`, `Last`, `Category`, `Error`, `Meaning`. `TestEntries`: the listed
   and unlisted entry for each target type.
 - `Resolver`: the interface with `LookupA`. `Nameservers`: a `[]string` of

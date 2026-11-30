@@ -9,6 +9,7 @@ Status checked on rfc-editor.org and iana.org on 2026-11-29.
 | Specification | Used for | Notes |
 |---|---|---|
 | RFC 5782 sections 2.1, 2.4, 3 | query names for IPv4 (reversed octets), IPv6 (32 reversed nibbles) and domains | Informational (IRTF); one editorial erratum |
+| RFC 5782 section 2.3 | sublists as several A records or as bits of the last octet | bits are decoded per provider (`Provider.Bitmask`), with documented error values matched first; "there is no widely used convention for mapping sublist names to bits or values" |
 | RFC 5782 section 5 | the test entries 127.0.0.2, 127.0.0.1, ::ffff:7f00:2, ::ffff:7f00:1, `test`, `invalid` | queried after every answer |
 | RFC 6471 section 3.3 | a list whose 127.0.0.2 is NXDOMAIN, or that answers outside 127.0.0.0/8, is non-functional; one that lists 127.0.0.1 lists the world | |
 | RFC 1035, RFC 2181 | names of at most 253 octets, labels of at most 63 | longer queries are `unsupported` |
@@ -40,6 +41,5 @@ Status checked on rfc-editor.org and iana.org on 2026-11-29.
 
 ## Not implemented
 
-TXT records (RFC 5782 section 2.1, optional for clients), bitmask
-sublists (section 2.3, no convention exists), DNS over TLS or HTTPS
-(possible through a custom `Resolver`), and DNSSEC validation.
+TXT records (RFC 5782 section 2.1, optional for clients), DNS over TLS or
+HTTPS (possible through a custom `Resolver`), and DNSSEC validation.

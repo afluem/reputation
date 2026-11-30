@@ -47,6 +47,14 @@ type Provider struct {
 	// code must be a listing.
 	Codes []Code
 
+	// Bitmask says the list answers one A record whose last octet is a sum
+	// of bits, one per sublist (RFC 5782 section 2.3), as SURBL does. Error
+	// codes are then matched first, as exact values. Each listing code
+	// names one bit, the last octet of its Addr, and an answer reports
+	// every listing whose bit is set; bits no code names are reported as
+	// undocumented. The second and third octets of an answer are ignored.
+	Bitmask bool
+
 	// Tests are the entries the operator keeps listed and unlisted for
 	// testing (RFC 5782 section 5). The zero value of each field means the
 	// RFC 5782 entry.
@@ -179,8 +187,21 @@ func compileProvider(p Provider) (*provider, error) {
 		if err := validCode(code); err != nil {
 			return nil, bad("Codes[%d]: %v", i, err)
 		}
+		if p.Bitmask && code.Category != "" {
+			bit := code.Addr.As4()[3]
+			if code.Last.IsValid() || bit == 0 || bit&(bit-1) != 0 {
+				return nil, bad("Codes[%d]: in a bitmask list a listing code is one bit, such as 127.0.0.8, without Last", i)
+			}
+		}
 		for j := range i {
-			if covers(c.Codes[j], code) {
+			prev := c.Codes[j]
+			switch {
+			case p.Bitmask && code.Category != "" && prev.Category != "":
+				if prev.Addr.As4()[3] == code.Addr.As4()[3] {
+					return nil, bad("Codes[%d] and Codes[%d] name the same bit", j, i)
+				}
+			case p.Bitmask && (code.Category != "") != (prev.Category != ""):
+			case covers(prev, code):
 				return nil, bad("Codes[%d] (%s) is never matched: Codes[%d] covers it", i, codeRange(code), j)
 			}
 		}
@@ -259,6 +280,43 @@ func (c Code) last() netip.Addr {
 
 func (c Code) matches(a netip.Addr) bool {
 	return !a.Less(c.Addr) && !c.last().Less(a)
+}
+
+func (c Code) answer(a netip.Addr) Answer {
+	return Answer{Addr: a, Category: c.Category, Error: c.Error, Meaning: c.Meaning}
+}
+
+func (p *provider) decode(a netip.Addr) []Answer {
+	if !p.Bitmask {
+		for _, code := range p.Codes {
+			if code.matches(a) {
+				return []Answer{code.answer(a)}
+			}
+		}
+		return []Answer{{Addr: a}}
+	}
+	for _, code := range p.Codes {
+		if code.Error != "" && code.matches(a) {
+			return []Answer{code.answer(a)}
+		}
+	}
+	last := a.As4()[3]
+	var known byte
+	var out []Answer
+	for _, code := range p.Codes {
+		if code.Category == "" {
+			continue
+		}
+		bit := code.Addr.As4()[3]
+		known |= bit
+		if last&bit != 0 {
+			out = append(out, code.answer(a))
+		}
+	}
+	if len(out) == 0 || last&^known != 0 {
+		out = append(out, Answer{Addr: a})
+	}
+	return out
 }
 
 func covers(outer, inner Code) bool {

@@ -88,7 +88,14 @@ var providerDocs = []struct {
 	{"SpamhausZENDQS(key)", SpamhausZENDQS("key"), "The free DQS has the terms of the public mirrors; the paid DQS covers commercial use ([DQS](https://www.spamhaus.com/data-access/free-data-query-service/)). The key is part of every query name."},
 	{"SpamhausDBL()", SpamhausDBL(), "As SpamhausZEN. Spamhaus says codes 127.0.1.102 to 127.0.1.199 (abused legitimate domains) are for scoring, not blocking."},
 	{"SpamhausDBLDQS(key)", SpamhausDBLDQS("key"), "As SpamhausZENDQS."},
-	{"SpamCop()", SpamCop(), "Free; donations are invited ([FAQ](https://www.spamcop.net/fom-serve/cache/299.html)). SpamCop recommends scoring rather than outright blocking, and listings expire 24 hours after the last report ([FAQ](https://www.spamcop.net/fom-serve/cache/297.html))."},
+	{"SURBL()", SURBL(), "Free only for organizations with fewer than 1,000 users or 250,000 messages a day, and not inside paid products or services ([usage policy](https://www.surbl.org/usage-policy)); larger users need a data feed. SURBL lists domains found in links in message bodies, not senders. The listed test entry `test.surbl.org` is SURBL's; SURBL documents no never-listed entry, so the RFC 5782 `invalid` is used, which answered NXDOMAIN on 2026-11-30."},
+	{"PSBL()", PSBL(), "Free for anyone ([usage](https://psbl.org/usage/)). Removal is self-service and takes effect within about half an hour; PSBL's own FAQ warns that a listed mail server \"may well be a false positive\" ([FAQ](https://psbl.org/faq/)). PSBL does not document test entries; the RFC 5782 entries answered as expected on 2026-11-30."},
+	{"Mailspike()", Mailspike(), "Free only for sites under 100,000 messages and 100,000 queries a day, in terms last published in 2023 ([archived usage page](https://web.archive.org/web/20230605144115/https://mailspike.org/usage.html)); the current site, mailspike.io, publishes no DNS terms. The code meanings come from the same archived page. Mailspike does not document test entries; the RFC 5782 entries answered as expected on 2026-11-30."},
+	{"NordSpam()", NordSpam(), "Free for commercial and non-commercial use; NordSpam asks to be contacted above 10,000 queries a day ([usage](https://www.nordspam.com/usage/)). Removal is free on request ([delist](https://www.nordspam.com/delist/)). The test entries 127.0.0.2, ::ffff:7f00:2 and 127.0.0.1 are NordSpam's; the IPv6 never-listed entry is the RFC 5782 default."},
+	{"NordSpamDBL()", NordSpamDBL(), "As NordSpam. The test entries `test` and `invalid` are NordSpam's. NordSpam does not say whether subdomains of a listed domain match."},
+	{"SpamEatingMonkey()", SpamEatingMonkey(), "Free; the operator says the data \"should be used in scoring systems only\" and asks to be told first above 100,000 queries a day or 5 queries a second, which it calls not mandatory ([services](https://spameatingmonkey.com/services), [FAQ](https://spameatingmonkey.com/templates/faq.template.html)). The test entries are the operator's. Listings end 15 days after the last trap hit."},
+	{"SpamEatingMonkeyIPv6()", SpamEatingMonkeyIPv6(), "As SpamEatingMonkey, for IPv6 addresses; the operator documents the mapped test entries ::ffff:7f00:2 and ::ffff:7f00:1."},
+	{"SpamCop()", SpamCop(), "Free; donations are invited ([FAQ](https://www.spamcop.net/fom-serve/cache/299.html)). SpamCop recommends scoring rather than outright blocking, and listings expire 24 hours after the last report ([FAQ](https://www.spamcop.net/fom-serve/cache/297.html)). SpamCop does not document test entries; the RFC 5782 entries answered as expected on 2026-11-30."},
 }
 
 func reasonConstants(t *testing.T) []Reason {
@@ -188,6 +195,9 @@ func generateProviders(t *testing.T) []byte {
 		}
 		if c.Domains {
 			fmt.Fprintf(&b, "| Domain test entries | listed `%s`, unlisted `%s` |\n", tests.ListedDomain, tests.UnlistedDomain)
+		}
+		if c.Bitmask {
+			fmt.Fprintf(&b, "| Answers | one A record; each listing code is a bit of the last octet |\n")
 		}
 		fmt.Fprintf(&b, "| Remediation | `%s` |\n| Source | <%s> |\n\n", c.Remediation, c.Documentation)
 		fmt.Fprintf(&b, "%s\n\n", d.terms)

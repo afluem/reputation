@@ -157,8 +157,10 @@ type Result struct {
 	Test *Lookup
 
 	// Answers interprets each A record of Query's response, sorted by
-	// address. For a status other than StatusListed they are evidence of
-	// what the list answered, not a listing.
+	// address: one entry per record, or for a bitmask list one per bit set
+	// and one for any bits the provider does not document. For a status
+	// other than StatusListed they are evidence of what the list answered,
+	// not a listing.
 	Answers []Answer
 
 	// Remediation is the provider's lookup and removal URL for a listed

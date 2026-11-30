@@ -832,7 +832,7 @@ func TestNew(t *testing.T) {
 			}
 		})
 	}
-	for _, p := range []Provider{SpamhausZEN(), SpamhausZENDQS("abcdefghijklmnopqrstuvwxyz"), SpamhausDBL(), SpamhausDBLDQS("abcdefghijklmnopqrstuvwxyz"), SpamCop()} {
+	for _, p := range []Provider{SpamhausZEN(), SpamhausZENDQS("abcdefghijklmnopqrstuvwxyz"), SpamhausDBL(), SpamhausDBLDQS("abcdefghijklmnopqrstuvwxyz"), SpamCop(), SURBL(), PSBL(), Mailspike(), NordSpam(), NordSpamDBL(), SpamEatingMonkey(), SpamEatingMonkeyIPv6()} {
 		if _, err := New(Config{Providers: []Provider{p}, Resolver: newFake()}); err != nil {
 			t.Errorf("%s: %v", p.Name, err)
 		}
@@ -864,5 +864,173 @@ func TestSystemNameservers(t *testing.T) {
 	}
 	if _, err := systemNameservers(t.TempDir() + "/missing"); err == nil || !strings.Contains(err.Error(), "Config.Resolver") {
 		t.Errorf("missing file: %v", err)
+	}
+}
+
+func TestSURBLBitmask(t *testing.T) {
+	f := healthy(t, SURBL())
+	for name, a := range map[string]string{
+		"phish.example.net":   "127.0.0.8",
+		"both.example.net":    "127.0.0.80",
+		"all.example.net":     "127.0.0.254",
+		"old.example.net":     "127.0.0.126",
+		"middle.example.net":  "127.1.2.8",
+		"bit2.example.net":    "127.0.0.2",
+		"blocked.example.net": "127.0.0.1",
+	} {
+		f.listed(name+".multi.surbl.org.", a)
+	}
+	c := newChecker(t, f, SURBL())
+	cases := []struct {
+		name, status string
+		categories   []string
+		undocumented bool
+	}{
+		{"phish.example.net", "listed", []string{"ph"}, false},
+		{"both.example.net", "listed", []string{"mw", "abuse"}, false},
+		{"all.example.net", "listed", []string{"dm", "ph", "mw", "ct", "abuse", "cr"}, true},
+		{"old.example.net", "listed", []string{"dm", "ph", "mw", "ct", "abuse"}, true},
+		{"middle.example.net", "listed", []string{"ph"}, false},
+		{"bit2.example.net", "unknown undocumented_code", nil, true},
+		{"blocked.example.net", "error access_denied", nil, false},
+		{"clean.example.net", "not_listed", nil, false},
+	}
+	for _, tc := range cases {
+		r, err := c.CheckDomain(context.Background(), tc.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := r.Results[0]
+		got := string(res.Status)
+		if res.Reason != "" {
+			got += " " + string(res.Reason)
+		}
+		if got != tc.status || !slices.Equal(res.Categories(), tc.categories) {
+			t.Errorf("%s: %s %v, want %s %v", tc.name, got, res.Categories(), tc.status, tc.categories)
+		}
+		hasUndocumented := slices.ContainsFunc(res.Answers, func(a Answer) bool { return a.Kind() == "undocumented" })
+		if hasUndocumented != tc.undocumented {
+			t.Errorf("%s: undocumented entry %v, want %v (%+v)", tc.name, hasUndocumented, tc.undocumented, res.Answers)
+		}
+		if res.Status == StatusNotListed && res.Test.Name != "test.surbl.org.multi.surbl.org." {
+			t.Errorf("%s: test entry %s", tc.name, res.Test.Name)
+		}
+		if res.Status == StatusListed && res.Test.Name != "invalid.multi.surbl.org." {
+			t.Errorf("%s: test entry %s", tc.name, res.Test.Name)
+		}
+	}
+	r, err := c.CheckIP(context.Background(), netip.MustParseAddr("192.0.2.10"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := r.Results[0]; res.Status != StatusUnsupported || len(f.sent()) == 0 {
+		t.Errorf("IP check: %s", res.Status)
+	}
+}
+
+func TestBitmaskValidation(t *testing.T) {
+	base := Provider{Name: "bits", Zone: "bits.example", Domains: true, Bitmask: true,
+		Codes: []Code{{Addr: netip.MustParseAddr("127.0.0.2"), Category: "a", Meaning: "A."}}}
+	cases := map[string]func(p *Provider){
+		"two bits in one code": func(p *Provider) { p.Codes[0].Addr = netip.MustParseAddr("127.0.0.6") },
+		"no bit":               func(p *Provider) { p.Codes[0].Addr = netip.MustParseAddr("127.0.0.0") },
+		"a range":              func(p *Provider) { p.Codes[0].Last = netip.MustParseAddr("127.0.0.4") },
+		"the same bit twice": func(p *Provider) {
+			p.Codes = append(p.Codes, Code{Addr: netip.MustParseAddr("127.1.0.2"), Category: "b", Meaning: "B."})
+		},
+	}
+	for name, mutate := range cases {
+		p := base
+		p.Codes = slices.Clone(base.Codes)
+		mutate(&p)
+		if _, err := New(Config{Providers: []Provider{p}, Resolver: newFake()}); !errors.Is(err, ErrInvalidConfig) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	ok := base
+	ok.Codes = append(slices.Clone(base.Codes),
+		Code{Addr: netip.MustParseAddr("127.0.0.255"), Error: ReasonAccessDenied, Meaning: "Refused."},
+		Code{Addr: netip.MustParseAddr("127.0.0.4"), Category: "b", Meaning: "B."})
+	if _, err := New(Config{Providers: []Provider{ok}, Resolver: newFake()}); err != nil {
+		t.Errorf("valid bitmask provider: %v", err)
+	}
+}
+
+func TestPSBLAndMailspike(t *testing.T) {
+	ps := []Provider{PSBL(), Mailspike()}
+	f := healthy(t, ps...)
+	f.listed("10.2.0.192.psbl.surriel.com.", "127.0.0.2")
+	f.listed("10.2.0.192.bl.mailspike.net.", "127.0.0.11")
+	f.listed("11.2.0.192.bl.mailspike.net.", "127.0.0.15")
+	f.listed("12.2.0.192.bl.mailspike.net.", "127.0.0.13", "127.0.0.2")
+	c := newChecker(t, f, ps...)
+	cases := map[string][2]string{
+		"192.0.2.10": {"listed spamtrap", "listed l4"},
+		"192.0.2.11": {"not_listed ", "unknown undocumented_code"},
+		"192.0.2.12": {"not_listed ", "listed spam_wave"},
+	}
+	for addr, want := range cases {
+		r, err := c.CheckIP(context.Background(), netip.MustParseAddr(addr))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, res := range r.Results {
+			got := string(res.Status) + " "
+			if res.Status == StatusListed {
+				got += strings.Join(res.Categories(), ",")
+			} else {
+				got += string(res.Reason)
+			}
+			if got != want[i] {
+				t.Errorf("%s %s: %q, want %q", addr, res.Provider, got, want[i])
+			}
+		}
+	}
+	r, err := c.CheckIP(context.Background(), netip.MustParseAddr("2001:db8::1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, res := range r.Results {
+		if res.Status != StatusUnsupported {
+			t.Errorf("%s IPv6: %s", res.Provider, res.Status)
+		}
+	}
+	if got := r.Results[0].Remediation; got != "" {
+		t.Errorf("remediation on an unsupported result: %q", got)
+	}
+	r, _ = c.CheckIP(context.Background(), netip.MustParseAddr("192.0.2.10"))
+	if got := r.Results[0].Remediation; got != "https://psbl.org/listing?ip=192.0.2.10" {
+		t.Errorf("PSBL remediation %q", got)
+	}
+}
+
+func TestNordSpamAndSpamEatingMonkey(t *testing.T) {
+	ps := []Provider{NordSpam(), NordSpamDBL(), SpamEatingMonkey(), SpamEatingMonkeyIPv6()}
+	f := healthy(t, ps...)
+	f.listed("1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.bl.nordspam.com.", "127.0.0.2")
+	f.listed("10.2.0.192.bl.spameatingmonkey.net.", "127.0.0.2")
+	f.listed("spam.example.net.dbl.nordspam.com.", "127.0.0.2")
+	c := newChecker(t, f, ps...)
+	statuses := func(r *Report) []Status {
+		var out []Status
+		for _, res := range r.Results {
+			out = append(out, res.Status)
+		}
+		return out
+	}
+	r, _ := c.CheckIP(context.Background(), netip.MustParseAddr("2001:db8::1"))
+	if got := statuses(r); !slices.Equal(got, []Status{StatusListed, StatusUnsupported, StatusUnsupported, StatusNotListed}) {
+		t.Errorf("IPv6: %v", got)
+	}
+	if got := r.Results[3].Test.Name; got != "2.0.0.0.0.0.f.7.f.f.f.f.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.bl.ipv6.spameatingmonkey.net." {
+		t.Errorf("SEM IPv6 test entry %s", got)
+	}
+	r, _ = c.CheckIP(context.Background(), netip.MustParseAddr("192.0.2.10"))
+	if got := statuses(r); !slices.Equal(got, []Status{StatusNotListed, StatusUnsupported, StatusListed, StatusUnsupported}) {
+		t.Errorf("IPv4: %v", got)
+	}
+	r, _ = c.CheckDomain(context.Background(), "spam.example.net")
+	if got := r.Results[1]; got.Status != StatusListed || got.Test.Name != "invalid.dbl.nordspam.com." {
+		t.Errorf("NordSpam DBL: %s, test %v", got.Status, got.Test)
 	}
 }

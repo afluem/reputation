@@ -43,7 +43,11 @@ func run(target, resolver string) error {
 	if key := os.Getenv("SPAMHAUS_DQS_KEY"); key != "" {
 		zen, dbl = reputation.SpamhausZENDQS(key), reputation.SpamhausDBLDQS(key)
 	}
-	cfg := reputation.Config{Providers: []reputation.Provider{zen, dbl, reputation.SpamCop()}}
+	cfg := reputation.Config{Providers: []reputation.Provider{
+		zen, dbl, reputation.SpamCop(), reputation.PSBL(), reputation.Mailspike(),
+		reputation.SpamEatingMonkey(), reputation.SpamEatingMonkeyIPv6(),
+		reputation.NordSpam(), reputation.NordSpamDBL(), reputation.SURBL(),
+	}}
 	if resolver != "" {
 		cfg.Resolver = reputation.Nameservers(strings.Split(resolver, ","))
 	}

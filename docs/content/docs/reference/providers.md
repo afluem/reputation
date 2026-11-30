@@ -137,6 +137,136 @@ As SpamhausZENDQS.
 | `127.255.255.255` | error | `rate_limited` | Excessive number of queries from this resolver, outside the usage terms. |
 | `127.255.255.0-127.255.255.255` | error | `provider_error` | Spamhaus reserves 127.255.255.0/24 for error codes. |
 
+## SURBL()
+
+| | |
+|---|---|
+| Name | `surbl` |
+| Zone | `multi.surbl.org` |
+| Targets | domains |
+| Domain test entries | listed `test.surbl.org`, unlisted `invalid` |
+| Answers | one A record; each listing code is a bit of the last octet |
+| Remediation | `https://www.surbl.org/surbl-analysis` |
+| Source | <https://www.surbl.org/lists> |
+
+Free only for organizations with fewer than 1,000 users or 250,000 messages a day, and not inside paid products or services ([usage policy](https://www.surbl.org/usage-policy)); larger users need a data feed. SURBL lists domains found in links in message bodies, not senders. The listed test entry `test.surbl.org` is SURBL's; SURBL documents no never-listed entry, so the RFC 5782 `invalid` is used, which answered NXDOMAIN on 2026-11-30.
+
+| Code | Kind | Category or reason | Meaning |
+|---|---|---|---|
+| `127.0.0.1` | error | `access_denied` | Your access is blocked: see the SURBL usage policy and the Sponsored Data Service (SDS). |
+| `127.0.0.4` | listing | `dm` | DM: disposable email domains. |
+| `127.0.0.8` | listing | `ph` | PH: phishing sites. |
+| `127.0.0.16` | listing | `mw` | MW: malware sites. |
+| `127.0.0.32` | listing | `ct` | CT: click tracker domains. |
+| `127.0.0.64` | listing | `abuse` | ABUSE: spam and other abuse sites. |
+| `127.0.0.128` | listing | `cr` | CR: cracked sites, which usually still carry their legitimate content. |
+
+## PSBL()
+
+| | |
+|---|---|
+| Name | `psbl` |
+| Zone | `psbl.surriel.com` |
+| Targets | IPv4 |
+| IPv4 test entries | listed `127.0.0.2`, unlisted `127.0.0.1` |
+| Remediation | `https://psbl.org/listing?ip={target}` |
+| Source | <https://psbl.org/usage/> |
+
+Free for anyone ([usage](https://psbl.org/usage/)). Removal is self-service and takes effect within about half an hour; PSBL's own FAQ warns that a listed mail server "may well be a false positive" ([FAQ](https://psbl.org/faq/)). PSBL does not document test entries; the RFC 5782 entries answered as expected on 2026-11-30.
+
+| Code | Kind | Category or reason | Meaning |
+|---|---|---|---|
+| `127.0.0.2` | listing | `spamtrap` | Listed in PSBL: the IP sent mail to PSBL spam traps that was not identified as non-spam, and it is not a known mail server. |
+
+## Mailspike()
+
+| | |
+|---|---|
+| Name | `mailspike` |
+| Zone | `bl.mailspike.net` |
+| Targets | IPv4 |
+| IPv4 test entries | listed `127.0.0.2`, unlisted `127.0.0.1` |
+| Remediation | `https://mailspike.io/ip_verify` |
+| Source | <https://web.archive.org/web/20230605144115/https://mailspike.org/usage.html> |
+
+Free only for sites under 100,000 messages and 100,000 queries a day, in terms last published in 2023 ([archived usage page](https://web.archive.org/web/20230605144115/https://mailspike.org/usage.html)); the current site, mailspike.io, publishes no DNS terms. The code meanings come from the same archived page. Mailspike does not document test entries; the RFC 5782 entries answered as expected on 2026-11-30.
+
+| Code | Kind | Category or reason | Meaning |
+|---|---|---|---|
+| `127.0.0.2` | listing | `spam_wave` | Listed in z.mailspike.net: the IP takes part in a current spam wave. |
+| `127.0.0.10` | listing | `l5` | L5: worst possible reputation. |
+| `127.0.0.11` | listing | `l4` | L4: very bad reputation. |
+| `127.0.0.12` | listing | `l3` | L3: bad reputation. |
+
+## NordSpam()
+
+| | |
+|---|---|
+| Name | `nordspam` |
+| Zone | `bl.nordspam.com` |
+| Targets | IPv4, IPv6 |
+| IPv4 test entries | listed `127.0.0.2`, unlisted `127.0.0.1` |
+| IPv6 test entries | listed `::ffff:127.0.0.2`, unlisted `::ffff:127.0.0.1` |
+| Remediation | `https://www.nordspam.com/delist/` |
+| Source | <https://www.nordspam.com/usage/> |
+
+Free for commercial and non-commercial use; NordSpam asks to be contacted above 10,000 queries a day ([usage](https://www.nordspam.com/usage/)). Removal is free on request ([delist](https://www.nordspam.com/delist/)). The test entries 127.0.0.2, ::ffff:7f00:2 and 127.0.0.1 are NordSpam's; the IPv6 never-listed entry is the RFC 5782 default.
+
+| Code | Kind | Category or reason | Meaning |
+|---|---|---|---|
+| `127.0.0.2` | listing | `spam` | Listed in NordSpam's blocklist, a moderated list of spam sources whose entries do not expire on their own. |
+
+## NordSpamDBL()
+
+| | |
+|---|---|
+| Name | `nordspam-dbl` |
+| Zone | `dbl.nordspam.com` |
+| Targets | domains |
+| Domain test entries | listed `test`, unlisted `invalid` |
+| Remediation | `https://www.nordspam.com/delist/` |
+| Source | <https://www.nordspam.com/usage/> |
+
+As NordSpam. The test entries `test` and `invalid` are NordSpam's. NordSpam does not say whether subdomains of a listed domain match.
+
+| Code | Kind | Category or reason | Meaning |
+|---|---|---|---|
+| `127.0.0.2` | listing | `spam` | Listed in NordSpam's domain blocklist, a moderated list whose entries do not expire on their own. |
+
+## SpamEatingMonkey()
+
+| | |
+|---|---|
+| Name | `spameatingmonkey` |
+| Zone | `bl.spameatingmonkey.net` |
+| Targets | IPv4 |
+| IPv4 test entries | listed `127.0.0.2`, unlisted `127.0.0.1` |
+| Remediation | `` |
+| Source | <https://spameatingmonkey.com/services> |
+
+Free; the operator says the data "should be used in scoring systems only" and asks to be told first above 100,000 queries a day or 5 queries a second, which it calls not mandatory ([services](https://spameatingmonkey.com/services), [FAQ](https://spameatingmonkey.com/templates/faq.template.html)). The test entries are the operator's. Listings end 15 days after the last trap hit.
+
+| Code | Kind | Category or reason | Meaning |
+|---|---|---|---|
+| `127.0.0.2` | listing | `spamtrap` | Listed by Spam Eating Monkey: the IP sent mail to its spam traps or is listed by its policy; a listing ends 15 days after the last trap hit. |
+
+## SpamEatingMonkeyIPv6()
+
+| | |
+|---|---|
+| Name | `spameatingmonkey-ipv6` |
+| Zone | `bl.ipv6.spameatingmonkey.net` |
+| Targets | IPv6 |
+| IPv6 test entries | listed `::ffff:127.0.0.2`, unlisted `::ffff:127.0.0.1` |
+| Remediation | `` |
+| Source | <https://spameatingmonkey.com/services> |
+
+As SpamEatingMonkey, for IPv6 addresses; the operator documents the mapped test entries ::ffff:7f00:2 and ::ffff:7f00:1.
+
+| Code | Kind | Category or reason | Meaning |
+|---|---|---|---|
+| `127.0.0.2` | listing | `spamtrap` | Listed by Spam Eating Monkey: the IP sent mail to its spam traps or is listed by its policy; a listing ends 15 days after the last trap hit. |
+
 ## SpamCop()
 
 | | |
@@ -148,7 +278,7 @@ As SpamhausZENDQS.
 | Remediation | `https://www.spamcop.net/bl.shtml?{target}` |
 | Source | <https://www.spamcop.net/fom-serve/cache/291.html> |
 
-Free; donations are invited ([FAQ](https://www.spamcop.net/fom-serve/cache/299.html)). SpamCop recommends scoring rather than outright blocking, and listings expire 24 hours after the last report ([FAQ](https://www.spamcop.net/fom-serve/cache/297.html)).
+Free; donations are invited ([FAQ](https://www.spamcop.net/fom-serve/cache/299.html)). SpamCop recommends scoring rather than outright blocking, and listings expire 24 hours after the last report ([FAQ](https://www.spamcop.net/fom-serve/cache/297.html)). SpamCop does not document test entries; the RFC 5782 entries answered as expected on 2026-11-30.
 
 | Code | Kind | Category or reason | Meaning |
 |---|---|---|---|
